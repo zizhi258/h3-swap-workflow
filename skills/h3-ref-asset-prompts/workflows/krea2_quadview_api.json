@@ -1,0 +1,169 @@
+{
+  "25": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "Krea2\\Krea2-Kroma-IntoRealismKrea2V6_int8_convrot-★★★真实高清.safetensors",
+      "weight_dtype": "default"
+    },
+    "_meta": {
+      "title": "Load Diffusion Model"
+    }
+  },
+  "16": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "model": ["25", 0],
+      "lora_name": "Krea2-四视图QuadView_krea2_v1.safetensors",
+      "strength_model": 1.0
+    },
+    "_meta": {
+      "title": "Load QuadView LoRA"
+    }
+  },
+  "21": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen3vl_4b_fp8_scaled.safetensors",
+      "type": "krea2",
+      "device": "default"
+    },
+    "_meta": {
+      "title": "Load CLIP"
+    }
+  },
+  "9": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "qwen_image_vae.safetensors"
+    },
+    "_meta": {
+      "title": "Load VAE"
+    }
+  },
+  "17": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "__INPUT_IMAGE__"
+    },
+    "_meta": {
+      "title": "Body Reference"
+    }
+  },
+  "18": {
+    "class_type": "ImageResizeKJv2",
+    "inputs": {
+      "image": ["17", 0],
+      "width": 1024,
+      "height": 1536,
+      "upscale_method": "lanczos",
+      "keep_proportion": "resize",
+      "pad_color": "0, 0, 0",
+      "crop_position": "center",
+      "divisible_by": 2,
+      "device": "cpu"
+    },
+    "_meta": {
+      "title": "Resize Reference"
+    }
+  },
+  "20": {
+    "class_type": "VAEEncode",
+    "inputs": {
+      "pixels": ["18", 0],
+      "vae": ["9", 0]
+    },
+    "_meta": {
+      "title": "VAE Encode Source"
+    }
+  },
+  "23": {
+    "class_type": "Krea2EditModelPatch",
+    "inputs": {
+      "model": ["16", 0],
+      "source_latent": ["20", 0],
+      "vae": ["9", 0],
+      "source_image": ["18", 0],
+      "ref_boost": 1,
+      "ref_boost_a": 1,
+      "fit_mode": "fit"
+    },
+    "_meta": {
+      "title": "Krea2EditModelPatch"
+    }
+  },
+  "24": {
+    "class_type": "Krea2EditGroundedEncode",
+    "inputs": {
+      "clip": ["21", 0],
+      "image": ["18", 0],
+      "prompt": "__POSITIVE_PROMPT__",
+      "grounding_px": 0,
+      "system_prompt": ""
+    },
+    "_meta": {
+      "title": "Positive Prompt"
+    }
+  },
+  "22": {
+    "class_type": "Krea2EditGroundedEncode",
+    "inputs": {
+      "clip": ["21", 0],
+      "image": ["18", 0],
+      "prompt": "",
+      "grounding_px": 768,
+      "system_prompt": ""
+    },
+    "_meta": {
+      "title": "negative (leave empty)"
+    }
+  },
+  "7": {
+    "class_type": "EmptySD3LatentImage",
+    "inputs": {
+      "width": 1536,
+      "height": 1024,
+      "batch_size": 1
+    },
+    "_meta": {
+      "title": "EmptySD3LatentImage"
+    }
+  },
+  "14": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": ["23", 0],
+      "positive": ["24", 0],
+      "negative": ["22", 0],
+      "latent_image": ["7", 0],
+      "seed": 108829001939693,
+      "steps": 10,
+      "cfg": 1,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 1
+    },
+    "_meta": {
+      "title": "KSampler"
+    }
+  },
+  "11": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": ["14", 0],
+      "vae": ["9", 0]
+    },
+    "_meta": {
+      "title": "VAE Decode"
+    }
+  },
+  "5": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": ["11", 0],
+      "filename_prefix": "krea2_identity_edit"
+    },
+    "_meta": {
+      "title": "Save Image"
+    }
+  }
+}

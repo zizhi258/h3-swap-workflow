@@ -1,0 +1,9 @@
+# Read-only overlay: overflow fallback to official pay-as-you-go DeepSeek API
+# (same DeepSeek-V4.1-Flash weights & text+image vision + dsh-purge compatibility).
+# Requires DEEPSEEK_API_KEY configured via DSH credentials.
+# WARNING: Do NOT combine with profiles/web/cordis.patch.yml (it clears llm-deepseek.models).
+- id: agent-default-model
+  config:
+    provider: deepseek-official
+    model: deepseek-flash
+    reasoningEffort: high

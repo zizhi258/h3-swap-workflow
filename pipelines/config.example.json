@@ -1,0 +1,20 @@
+{
+  "tela_exe": "C:\\project\\tela-windows-x86_64-0.5.20--50系cu134\\bin\\tela.exe",
+  "ffmpeg_exe": "C:\\project\\tela-windows-x86_64-0.5.20--50系cu134\\bin\\ffmpeg.exe",
+  "ffprobe_exe": "C:\\project\\tela-windows-x86_64-0.5.20--50系cu134\\bin\\ffprobe.exe",
+  "python_exe": "C:\\project\\h3-swap-workflow\\.venv\\Scripts\\python.exe",
+  "models_dir": "C:\\project\\ComfyUI-aki-v3.2\\ComfyUI\\models",
+  "spill_dir": "C:\\tela_spill",
+  "work_dir": "C:\\tela_work\\my_job",
+  "deliver_dir": "C:\\output\\my_job",
+  "source_video": "C:\\input\\long_video.mp4",
+  "char_face_1024": "C:\\tela_work\\my_job\\assets\\char_face_1024.png",
+  "char_orig_ref": "C:\\tela_work\\my_job\\assets\\char_orig.png",
+  "outfit_ref": "C:\\tela_work\\my_job\\assets\\outfit_full.png",
+  "facefix_prompt": "C:\\tela_work\\my_job\\assets\\facefix_prompt.txt",
+  "same_ethnicity_live_expr": true,
+  "default_guide_mp": "0.30mp",
+  "retry_leak_guide_mp": "0.26mp",
+  "retry_drift_guide_mp": "0.36mp",
+  "reel_filename": "H3_v2.3_highlights_reel.mp4"
+}

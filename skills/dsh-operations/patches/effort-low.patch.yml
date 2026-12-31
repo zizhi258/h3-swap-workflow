@@ -1,0 +1,8 @@
+# Read-only overlay: lower reasoningEffort to `low` for lightweight tasks
+# (coarse window screening, routine Phase 4 QA with GPU backup, literal prompt fixes).
+# Note: DSH cordis --patch shallow-replaces `config`, so all 3 fields MUST be present.
+- id: agent-default-model
+  config:
+    provider: opencode-go
+    model: deepseek-v4.1-flash
+    reasoningEffort: low

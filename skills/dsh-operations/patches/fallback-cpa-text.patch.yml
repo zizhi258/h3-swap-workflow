@@ -1,0 +1,8 @@
+# Read-only overlay: pure-text overflow fallback via local cpa provider (gpt-6.2-sol).
+# Must be applied AFTER profiles/web/cordis.patch.yml:
+#   --patch %USERPROFILE%\.dsh\profiles\web\cordis.patch.yml --patch ...\fallback-cpa-text.patch.yml
+# Scope: pure-text prompt edits only (do NOT use for sensitive visual/anatomy inspection).
+- id: agent-default-model
+  config:
+    provider: cpa
+    model: gpt-6.2-sol
