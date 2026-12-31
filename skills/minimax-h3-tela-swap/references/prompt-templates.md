@@ -1,69 +1,57 @@
-# MiniMax-H3 (`tela`) 六段式提示词模板集（v2.2 无损一镜接力 + 去伪人自然口型 + 景别分层版）
+# v3.0 · DSH 观察记录与六段式编译
 
-> 通用红线：
-> 1. 全英文、UTF-8 无 BOM、无 Markdown 围栏、每窗严格 **`2,000–2,520` 字符**、每窗 `[Shot 1]`、跨窗用 `\n ||\n` 分隔。
-> 2. **零否定词**（`no/not/never/without/avoid/forbid/do not/don't/cannot/prevent/zero/unwanted/revert/bleed/mix/swap/blur/distort/flicker/drift/artifact/hallucinate`）、**零过曝妆容词**（统一 `soft natural lips, natural fair skin`）、**零伪人大嘴词**（严禁 `wide open / mouth wide / gaping / tongue out / tongue showing / tongue lifting / lips wide apart / jaw dropped`）、**零原演员词**、**零 `toy/prop`**、**零 `(S1)`/`<d>`**、**零全局帧号 `Fxxxx-Fxxxx`**。
-> 3. **去伪人口型 + 景别分层 + 防虚构推镜（v2.2）**：`<Subject 1>:` 与 `<Video 1>:` 均必须包含 `attribute_transfer`；**宽景/中全景及 `--extend` 连续镜头**口型严格控制在 **10–15 词以内**（`softly parted lips, natural petite mouth opening, relaxed lip corners`），严禁写入 `upper teeth visible / nasolabial / cheek tension / mouth interior` 近景微解剖词，且**静态宽景严禁出现 `push-in / zoom in / dolly in / close-up`**（防 `--extend` 多段滚雪球放大成特写，统一写 `steady wide full-body framing` 并过 `validate_h3_prompts.py --wide-shot`）；仅**中近景/大特写**补充颊颌联动与上齿微影。
-> 4. **服装 `:prompt` 正文复现**：当服装图挂 `:prompt` 且原片裸露时，`detailed_description` 正文必须明写核心服装件（如腰带/袖口/袜边），防紧贴裸体原片导致服装消失。
-> 5. **男主原貌行**：若有男主身体入画，独立一行 `The male partner's body: fully_preserved - ... kept as living anatomy in <Video 1>.`（句末写 `in <Video 1>.` 勿加冒号，避免与 `<Video 1>:` 行正则冲突）。
+把预检清单、角色参考、服装参考及每片最多两张接触表交给 DSH。以渲染方向为坐标系，观察每个窗口的动作、视线、表情变化和镜头移动。输出一个 JSON 对象。`scene_summary_zh` 用中文，其余描述用简短英文。相同角色共用 `character_profile`。禁止用上一窗的神态补写未观察到的细节。
 
----
+## 可编译的单窗示例
 
-## 模板 1：单人露脸 + 去伪人自然口型 + 换装段（黄金结构 v2.1）
-
-适用于：`--ref char_face:0.92mp --ref outfit:0.45mp`（或露下体段 `:0.65mp:prompt`）`--ref guide:0.40mp --audio forced`
-
-```text
-subject_definitions:
-<Subject 1> is the adult woman from <Picture 1> and <Picture 2>: [FACE — oval East Asian face, large dark-brown eyes, natural fair skin, soft natural pale-pink lips, tiny beauty marks...]; [HAIR & HEADWEAR — jet-black hair, bangs, hair clip, earrings...], [OUTFIT — 只按真实版型写，露胸/无裙摆段严禁写 dress/skirt/hem; 若穿白丝须写 white sheer lace thigh-high stockings with lace cuffs and small red bows on <Subject 1>'s own two legs]; authentic matte human skin texture with subtle natural pores in matching dim warm indoor lighting. <Audio 1> is the synchronized original audio of <Video 1>.
-
-summary:
-[video editing + audio reuse] [一句话准确写出当前窗的真实姿势、躯干左/右倾与腿姿、景别、核心服装件与 softly parted lips 节拍]; about 4.5 seconds.
-
-retention_analysis:
-<Subject 1>: fully_preserved - face and identity from <Picture 1>; [HAIR, HEADWEAR, OUTFIT & STOCKINGS ON <Subject 1>'s OWN TWO LEGS] from <Picture 2>; natural proportional mouth parting, live facial expressions, eyebrows, eye gaze, blinking, breathing, torso posture and hand movements attribute_transfer from <Video 1>.
-The male partner's body: fully_preserved - [仅写当前窗真实可见部位：bare hand and forearm / short-black-haired man behind her shoulder / bare thighs / bare erect penis and glans at bottom centre], kept as living anatomy in <Video 1>.
-<Video 1>: attribute_transfer - exact camera height, [真实推拉/升降/躯干左倾或右倾/腿姿变化], framing, body posture, hand timing, live facial expressions and lip sync, warm dim room light, handheld motion.
-<Audio 1>: partially_copy - the original sound.
-
-detailed_description:
-[Shot 1] Handheld first-person shot, camera height, framing and lighting as in <Video 1>. [按当前窗时间线精准描写：1) 真实体位、躯干左右倾斜与腿姿（如 thighs splayed wide flat / torso leaning camera-left）；2) 口型按景别分层——【宽景/中全景】仅写 10–15 词：softly parted lips with a natural petite mouth opening, relaxed lip corners, moving in sync with <Video 1> and <Audio 1>（禁写 teeth/nasolabial/cheek tension）；【中近景/大特写】可补充 gentle jaw lowering, subtle cheek tension and dim shaded mouth interior with faint natural upper teeth；3) 露肤严格按原片——露胸段写 bare breasts, areolae and nipples uncovered above [核心服装件如 white satin obi sash and slipped-off kimono sleeves]，露下体段写 bare pubic mound and vulva open and uncovered；4) 若窗内中途头出画，正向写 her head and face rise fully above the top edge]. Scene, lighting, framing and camera movement stay as in the original. Authentic matte human skin texture.
-
-overall_soundscape:
-The original audio of <Audio 1>: her voice, breathing and natural ambient sound, at original timing.
-
-non_diegetic_music:
-N/A; <Audio 1> at original timing.
+```json
+{
+  "character_profile": {
+    "face": "Oval face, straight brows and a slender nose",
+    "hair_headwear": "Black hair tucked beneath a blue cap",
+    "outfit_visual": "Blue cotton jacket with a canvas belt and folded cuffs",
+    "outfit_core": ["canvas belt", "folded blue cuffs"],
+    "skin": "natural matte skin in daylight",
+    "closed_eye_note": "The brow follows the timing of the blink",
+    "no_skirt_words": true
+  },
+  "clips": [{
+    "cid": "A01",
+    "scene_summary_zh": "人物在长椅边转身",
+    "rotate_mode": "cw90",
+    "segments": {
+      "s1": {
+        "outfit_mode": "prompt_065mp",
+        "wide_shot": true,
+        "zero_face": false,
+        "has_male_face": false,
+        "allow_push_in": false,
+        "windows": [{
+          "posture_framing": "The subject shifts weight to the left beside the bench",
+          "eye_expression": "Eyelids briefly closed, brows lifting as she turns",
+          "mouth_cue": "Lips part softly in time with speech",
+          "exposure_note": "Both hands remain visible at waist height",
+          "outfit_anchor_note": "The belt buckle sits just left of center",
+          "male_body_visible": false,
+          "camera_light_note": "A steady camera catches soft daylight from the right",
+          "audio_cue": "Footsteps and quiet room tone"
+        }]
+      }
+    }
+  }]
+}
 ```
 
----
+## 字段与约束
 
-## 模板 2：全程 0 人脸纯下身/近景段（防凭空塞脸 + 防遮裆 + 防串色）
+- `cid` 在清单中唯一，只含字母、数字、下划线或连字符。`rotate_mode` 为 `none`、`cw90` 或 `ccw90`。逐片复制清单的段名和方向。`segments` 是从 `s1` 连续编号的对象。每段按 `windows` 原顺序填数组。277 帧通常为三窗，不能拿示例的一窗代替三窗。独立编译可加整数 `window_count`。生产时一定传 `--manifest`。
+- `face`、`hair_headwear` 仅用于露脸段。选中闭眼的窗可用 `closed_eye_note` 补充观察到的特征。`skin` 描述真实光照下的自然肤质。`outfit_visual` 供 `visual_045mp` 使用。`prompt_065mp` 必须填非空 `outfit_core` 短语列表，编译器在每窗正文逐项复现并校验。只列实际可见的核心衣件。`no_skirt_words` 可按段覆盖，开启时禁用 dress、skirt、hem 等衣摆词。
+- 布尔值使用 JSON 的 `true` 或 `false`。`zero_face=true` 必须选 `prompt_065mp`，将眼神与口型字段省略或留空。用身体与画边的位置描述裁切，全文排除头脸词。`has_male_face` 指同框另一人露脸，`male_body_visible` 指当窗可见另一人的身体。可见部位和遮挡关系写进姿态说明。
+- `posture_framing`、`camera_light_note`、`audio_cue` 必填。露脸时另填 `eye_expression`、`mouth_cue`。`wide_shot=true` 时口型最多 15 个英文词，不写牙齿等微观特征。只有真实推进才允许 `allow_push_in=true`。`exposure_note` 和 `outfit_anchor_note` 可省略。不要填模板头、分隔符、全局帧号或对话标签。
+- 编译器将事实放在固定位置，按剩余空间选择完整的构图、遮挡、材质与时序约束。过长的必要事实会报错，缩短对应字段再编译。禁止直接对成品做正则补丁。输出为 UTF-8 无 BOM 的 `<cid>_sN.txt` 及 `<cid>_sN_meta.json`，含每窗字符数、方向、服装、必需短语和校验参数。
 
-适用于：`--ref char_face:0.92mp:prompt --ref outfit:0.65mp:prompt --ref guide:0.40mp`（或顽固段单窗 `outfit:0.45mp + guide:0.75mp`）
+## 校验契约
 
-**关键区别**：
-- `detailed_description` 中**严禁出现 `hair / braids / face / mouth / expression`** 等一切引出头部的词；
-- 用纯正向句锁定无头构图：`The top edge cuts across her lower ribs, so her chest, shoulders, neck and head stay above the top edge throughout the window.`；
-- 全文**严禁出现 `dress / skirt / hem`**，仅在腰际有衣边入画时写 `gathered red velvet white-lace band at the top edge`；
-- `<Subject 1>:` 行改为 `live hip rhythm, breathing, posture and hand movements attribute_transfer from <Video 1>`。
+每窗 2050–2480 字符，窗间用 `||`。六个标题各一次，依次为 `subject_definitions:`、`summary:`、`retention_analysis:`、`detailed_description:`、`overall_soundscape:`、`non_diegetic_music:`。每窗正文用一次 `[Shot 1]`，露脸时正文必须有 `<Picture 1>`。保留分析中的主体和视频行均含 `attribute_transfer`。
 
----
-
-## 模板 3：双人同框换人（一低头 + 一正脸）
-
-适用于：`<Picture 1/2>` = 左人正脸 `:0.92mp` + 造型 `:0.65mp`，`<Picture 3/4>` = 右人正脸 `:0.92mp` + 造型 `:0.65mp`，`<Video 1>` = `guide:0.40mp`。
-
-- 每个 `||` 窗口同时保留 `<Subject 1>` 与 `<Subject 2>` 定义，并用空间位置 + 动作双锚定（`on the left side ...` vs `on the right side ...`）；
-- 两人的 `retention_analysis` 均带 `live facial expressions, dynamic mouth opening, gaze and lip sync attribute_transfer from <Video 1>`；
-- 若 Pass 1 某人低头仍 `< 0.38`，Pass 2 用**互扣对方脸框**的黑白遮罩单独挂该人 1 张正脸跑 `--facefix`，彻底零串脸。
-
----
-
-## 模板 4：`--facefix` 局部人脸精修短 Prompt（1–2 句）
-
-适用于 `--canvas <73f.mp4> --mask <oval_mask.mp4>:grow=0 --facefix --denoise 0.65 --ref <char_face>:0.92mp`：
-
-```text
-Sharp natural face matching <Picture 1>: large dark-brown eyes with double eyelids and long lashes, slim straight nasal bridge, full soft natural lips, natural fair matte skin texture, [identity marks such as beauty marks], keeping the exact live facial expression, eye gaze, blinking, and natural proportional soft lip parting of the frame, blending seamlessly into the surrounding hair, headwear and room light.
-```
+禁词的唯一实现见 [校验器](../scripts/validate_h3_prompts.py)。默认拦截否定词、过饱和妆容、夸张口舌、毛孔强调及固定表情套话。历史文本排障可独立调用 `--allow-pores`、`--allow-static-expr` 或 `--no-dd-pic1-check`。编译和生产均不启用这些例外。重复 `--require-kw` 可逐项检查正文。

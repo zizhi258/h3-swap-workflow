@@ -48,7 +48,7 @@ def extract_video_signals(video_path: Path, app, sample_step: int = 1):
     w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     fps = cap.get(cv2.CAP_PROP_FPS) or 24.0
-    fw, fh = 320, 180
+    fw, fh = (320, 180) if w >= h else (180, 320)
     clahe = cv2.createCLAHE(clipLimit=1.5, tileGridSize=(8, 8))
 
     faces_per_frame = []
@@ -151,7 +151,7 @@ def audit_pair(guide_path: Path, render_path: Path, sample_step: int = 2) -> dic
     n = min(len(src["grays"]), len(gen["grays"]))
     w, h = src["w"], src["h"]
     diag = math.hypot(w, h)
-    fw, fh = 320, 180
+    fw, fh = (320, 180) if w >= h else (180, 320)
 
     # Channel A: Face center drift, scale ratio, 3D pose diff, extra face
     d_head_raw, r_face_raw, d_pose_raw = [], [], []

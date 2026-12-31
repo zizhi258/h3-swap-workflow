@@ -50,30 +50,29 @@ def build_target_emb(app, img_path: Path) -> np.ndarray:
     return l2_norm(face.embedding.astype(np.float32))
 
 
-def build_source_gallery(app, video_path: Path, max_samples: int = 24) -> np.ndarray:
+def build_source_gallery(app, video_path: Path, max_samples: int = 24) -> np.ndarray | None:
     cap = cv2.VideoCapture(str(video_path))
-    frames = []
-    while True:
-        ok, f = cap.read()
-        if not ok:
-            break
-        frames.append(f)
-    cap.release()
-    if not frames:
-        raise RuntimeError(f"Empty source video: {video_path}")
-    idxs = np.linspace(0, len(frames) - 1, num=min(max_samples, len(frames)), dtype=int)
-    embs = []
-    for i in idxs:
-        face = get_largest_face(app, frames[int(i)])
-        if face is not None and float(face.det_score) >= 0.55:
-            embs.append(l2_norm(face.embedding.astype(np.float32)))
-    if not embs:
-        # fallback lower det threshold
-        for i in idxs:
-            face = get_largest_face(app, frames[int(i)])
+    n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    idxs = set(np.linspace(0, n - 1, num=min(max_samples, n), dtype=int))
+    strong, fallback = [], []
+    i = 0
+    while cap.grab():
+        if i in idxs:
+            ok, frame = cap.retrieve()
+            if not ok:
+                raise RuntimeError(f"Unreadable frame {i}: {video_path}")
+            face = get_largest_face(app, frame)
             if face is not None:
-                embs.append(l2_norm(face.embedding.astype(np.float32)))
-    return np.stack(embs, axis=0) if embs else np.zeros((1, 512), dtype=np.float32)
+                emb = l2_norm(face.embedding.astype(np.float32))
+                fallback.append(emb)
+                if face.det_score >= 0.55:
+                    strong.append(emb)
+        i += 1
+    cap.release()
+    if not i:
+        raise RuntimeError(f"Empty source video: {video_path}")
+    embs = strong or fallback
+    return np.stack(embs, axis=0) if embs else None
 
 
 def main():
@@ -83,6 +82,7 @@ def main():
     ap.add_argument("--source-video", default=None)
     ap.add_argument("--out-json", required=True)
     ap.add_argument("--min-det", type=float, default=0.45)
+    ap.add_argument("--multi-face", action="store_true", help="Select by target similarity and record other boxes")
     args = ap.parse_args()
 
     t0 = time.time()
@@ -103,7 +103,12 @@ def main():
         ok, frame = cap.read()
         if not ok:
             break
-        face = get_largest_face(app, frame)
+        candidates = [f for f in app.get(frame) if f.det_score >= args.min_det]
+        if args.multi_face:
+            candidates.sort(key=lambda f: float(t_emb @ l2_norm(f.embedding)), reverse=True)
+        else:
+            candidates.sort(key=lambda f: float(np.prod(f.bbox[2:] - f.bbox[:2])), reverse=True)
+        face = candidates[0] if candidates else None
         if face is not None and float(face.det_score) >= args.min_det:
             emb = l2_norm(face.embedding.astype(np.float32))
             s_t = float(np.dot(t_emb, emb))
@@ -121,6 +126,8 @@ def main():
                 "frame": idx,
                 "det": round(float(face.det_score), 4),
                 "bbox": bbox,
+                "exclude": [f.bbox.tolist() for f in candidates[1:]],
+                "ambiguous": len(candidates) > 1 and s_t - float(t_emb @ l2_norm(candidates[1].embedding)) < .08,
                 "kps": kps,
                 "s_target": round(s_t, 4),
                 "s_source": round(s_s, 4) if s_s is not None else None,

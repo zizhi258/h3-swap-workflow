@@ -1,4 +1,4 @@
-"""Generic validator for MiniMax-H3 multi-window 6-section prompts (SOP v2.2).
+"""Generic validator for MiniMax-H3 multi-window 6-section prompts (SOP v3.0).
 
 Usage:
   python validate_h3_prompts.py --prompt path.txt --windows 3 [--strict-expr] [--no-skirt-words] [--headless] [--wide-shot] [--allow-push-in]
@@ -18,7 +18,7 @@ HEADERS = [
 ]
 
 RE_NEG = re.compile(
-    r"\b(no|not|never|without|avoid|forbid|do\s+not|don't|cannot|prevent|zero|unwanted|"
+    r"\b(no|not|never|without|avoid|forbid|do\s+not|don['\u2019]t|can['\u2019]t|cannot|prevent|zero|unwanted|"
     r"revert|bleed|mix|swap|blur|blurred|blurry|distort|flicker|drift|artifact|hallucinate)\b",
     re.IGNORECASE,
 )
@@ -29,11 +29,11 @@ RE_ORIG = re.compile(
     re.IGNORECASE,
 )
 RE_AUDIO_TAG = re.compile(r"\(S1\)|<d>", re.IGNORECASE)
-RE_SKIRT = re.compile(r"\b(dress|skirt|hem)\b", re.IGNORECASE)
-RE_HEAD_BODY = re.compile(r"\b(hair|braid|braids|face|mouth|expression|expressions|eyes|eyebrows|lips)\b", re.IGNORECASE)
+RE_SKIRT = re.compile(r"\b(dress(?:es)?|skirts?|hems?|hemline)\b", re.IGNORECASE)
+RE_HEAD_BODY = re.compile(r"\b(heads?|headwear|hair|braids?|faces?|facial|mouth|expressions?|eyes?|eyelids?|brows?|eyebrows?|lips?|nose|chin|gaze|cheeks?|jaw|teeth)\b", re.IGNORECASE)
 RE_UNCANNY_MOUTH = re.compile(
-    r"\b(wide\s+open|mouth\s+wide|mouth\s+opens?\s+wide|wide\s+mouth|open-mouthed|lips\s+wide|lips\s+fall\s+wide|gaping|"
-    r"tongue\s+out|tongue\s+showing|tongue\s+lifting|tongue\s+visible|tongue\s+on\s+the\s+lower\s+lip|jaw\s+dropped)\b",
+    r"\b(wide[\s-]+open|mouth\s+wide|mouth\s+opens?\s+wide|wide\s+mouth|open-mouthed|lips\s+wide|lips\s+fall\s+wide|gaping|"
+    r"tongue|jaw\s+dropped)\b",
     re.IGNORECASE,
 )
 RE_CLOSEUP_MICROFACE = re.compile(
@@ -41,7 +41,7 @@ RE_CLOSEUP_MICROFACE = re.compile(
     re.IGNORECASE,
 )
 RE_FAKE_ZOOM = re.compile(
-    r"\b(push-in|push\s+in|zoom\s+in|zooming\s+in|dolly\s+in|tight\s+close-up|extreme\s+close-up)\b",
+    r"\b((?:push(?:es|ing)?|zoom(?:s|ing)?|dolly(?:ing)?)[\s-]*in|close[\s-]*up)\b",
     re.IGNORECASE,
 )
 
@@ -55,8 +55,12 @@ def check_prompt(
     wide_shot: bool = False,
     allow_wide_mouth: bool = False,
     allow_push_in: bool = False,
-    min_chars: int = 1900,
-    max_chars: int = 2600,
+    min_chars: int = 2050,
+    max_chars: int = 2480,
+    allow_pores: bool = False,
+    allow_static_expr: bool = False,
+    no_dd_pic1_check: bool = False,
+    require_kw=(),
 ) -> list[str]:
     errs = []
     label = path.name
@@ -65,7 +69,7 @@ def check_prompt(
     raw = path.read_bytes()
     if raw.startswith(b"\xef\xbb\xbf"):
         errs.append(f"{label}: has UTF-8 BOM")
-    text = raw.decode("utf-8")
+    text = raw.decode("utf-8").replace("\r\n", "\n")
     if "```" in text:
         errs.append(f"{label}: contains markdown fence")
 
@@ -77,6 +81,9 @@ def check_prompt(
         n = len(w)
         if n < min_chars or n > max_chars:
             errs.append(f"{label} w{i}: char count {n} outside [{min_chars}, {max_chars}]")
+        for h in HEADERS:
+            if w.count(h) != 1 or not re.search(r"^" + h, w, re.M):
+                errs.append(f"{label} w{i}: expected one section {h}")
         pos = -1
         for h in HEADERS:
             idx = w.find(h)
@@ -100,26 +107,34 @@ def check_prompt(
             if not allow_push_in:
                 checks.append(("wide_shot_fake_zoom", RE_FAKE_ZOOM))
         if no_skirt_words:
-            checks.append("skirt_word")
-        for item in checks:
-            if item == "skirt_word":
-                hits = sorted(set(m.group(0) for m in RE_SKIRT.finditer(w)))
-                if hits:
-                    errs.append(f"{label} w{i}: banned_skirt_words hits={hits}")
-            else:
-                tag, rx = item
-                hits = sorted(set(m.group(0) for m in rx.finditer(w)))
-                if hits:
-                    errs.append(f"{label} w{i}: {tag} hits={hits}")
+            checks.append(("banned_skirt_words", RE_SKIRT))
+        if not allow_pores:
+            checks.append(("pores", re.compile(r"\bpores?\b", re.I)))
+        if not allow_static_expr:
+            checks.append(("static_expr", re.compile(
+                r"\b(?:large\s+dark[\s\u2010-\u2013-]+brown\s+eyes|relaxed\s+lip\s+corners)\b", re.I)))
+        if headless:
+            checks.append(("headless_head_words", RE_HEAD_BODY))
+        for tag, rx in checks:
+            hits = sorted(set(m.group(0) for m in rx.finditer(w)))
+            if hits:
+                errs.append(f"{label} w{i}: {tag} hits={hits}")
 
+        dd = w.partition("detailed_description:")[2].partition("overall_soundscape:")[0]
         if "<Picture 1>" not in w:
             errs.append(f"{label} w{i}: missing <Picture 1>")
-        if re.search(r"\[Shot\s+(?:[2-9]|\d{2,})\]", w):
-            errs.append(f"{label} w{i}: must use [Shot 1] per window")
+        if not headless and not no_dd_pic1_check and "<Picture 1>" not in dd:
+            errs.append(f"{label} w{i}: missing <Picture 1> in detailed_description")
+        for kw in require_kw or ():
+            if not kw.strip() or not re.search(r"(?<!\w)" + re.escape(kw.strip()) + r"(?!\w)", dd, re.I):
+                errs.append(f"{label} w{i}: missing required keyword {kw!r} in detailed_description")
+        if re.findall(r"\[Shot[^\]]*\]", w, re.I) != ["[Shot 1]"] or "[Shot 1]" not in dd:
+            errs.append(f"{label} w{i}: must use [Shot 1] once in detailed_description")
         if re.search(r"F\d{3,4}-F\d{3,4}", w):
             errs.append(f"{label} w{i}: contains pasted global frame range")
 
-        m_v1 = re.search(r"^<Video 1>:.*", w, re.MULTILINE)
+        retention = w.partition("retention_analysis:")[2].partition("detailed_description:")[0]
+        m_v1 = re.search(r"^<Video 1>:.*", retention, re.MULTILINE)
         if not m_v1:
             errs.append(f"{label} w{i}: missing '<Video 1>:' retention line")
         else:
@@ -130,16 +145,10 @@ def check_prompt(
                 errs.append(f"{label} w{i}: <Video 1> line must use attribute_transfer")
 
         if strict_expr:
-            m_s1 = re.search(r"^<Subject 1>:.*", w, re.MULTILINE)
+            m_s1 = re.search(r"^<Subject 1>:.*", retention, re.MULTILINE)
             if not m_s1 or "attribute_transfer" not in m_s1.group(0).lower():
                 errs.append(f"{label} w{i}: <Subject 1> retention line missing attribute_transfer")
 
-        if headless:
-            m_dd = re.search(r"detailed_description:(.*?)overall_soundscape:", w, re.DOTALL)
-            if m_dd:
-                hits = sorted(set(m.group(0) for m in RE_HEAD_BODY.finditer(m_dd.group(1))))
-                if hits:
-                    errs.append(f"{label} w{i}: headless detailed_description contains head/face words {hits}")
     return errs
 
 
@@ -152,8 +161,12 @@ def main():
     ap.add_argument("--no-skirt-words", action="store_true")
     ap.add_argument("--headless", action="store_true")
     ap.add_argument("--wide-shot", action="store_true", help="ban close-up micro-face phrases and fake push-in/zoom-in words that cause wide-shot drift/zoom creep")
-    ap.add_argument("--allow-wide-mouth", action="store_true", help="opt-out of v2.1 anti-uncanny wide-mouth/tongue word ban")
-    ap.add_argument("--allow-push-in", action="store_true", help="opt-out of v2.2 anti-fake-zoom check when the source shot genuinely pushes in")
+    ap.add_argument("--allow-wide-mouth", action="store_true", help="opt-out of v3.0 anti-uncanny wide-mouth/tongue word ban")
+    ap.add_argument("--allow-push-in", action="store_true", help="opt-out of v3.0 anti-fake-zoom check when the source shot genuinely pushes in")
+    ap.add_argument("--allow-pores", action="store_true")
+    ap.add_argument("--allow-static-expr", action="store_true")
+    ap.add_argument("--no-dd-pic1-check", action="store_true")
+    ap.add_argument("--require-kw", action="append", default=[])
     args = ap.parse_args()
 
     p = Path(args.prompt)
@@ -166,6 +179,10 @@ def main():
         wide_shot=args.wide_shot,
         allow_wide_mouth=args.allow_wide_mouth,
         allow_push_in=args.allow_push_in,
+        allow_pores=args.allow_pores,
+        allow_static_expr=args.allow_static_expr,
+        no_dd_pic1_check=args.no_dd_pic1_check,
+        require_kw=args.require_kw,
     )
     if errs:
         for e in errs:

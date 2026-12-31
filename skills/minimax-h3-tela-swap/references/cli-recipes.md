@@ -1,156 +1,71 @@
-# `sfumato-ai/tela` CLI 实战命令集（RTX 5070 Ti / Blackwell 16GB 定稿 v2.2 / `tela >= 0.6.2`）
+# v3.0 · Windows PowerShell 操作手册
 
-> 以下命令以 **Windows PowerShell 5.1**（续行符 `` ` ``）书写，参数已与 [production-sop-5070ti.md](production-sop-5070ti.md) 完全对齐。
-
----
-
-## 1. Phase 2 基准 73 帧（3 秒）单窗测试
-
-```powershell
-& 'C:\project\tela-windows-x86_64-0.5.20--50系cu134\bin\tela.exe' render `
-  --models 'C:\project\ComfyUI-aki-v3.2\ComfyUI\models' `
-  --checkpoint minimax-h3-ref2va-nvfp4.safetensors `
-  --lora pika_h3_flex_ref2va_v1_bf16.safetensors:1.0:branch `
-  --knots 1.0,0.972973,0.923077,0.8,0.571429,0.333333,0.0 `
-  --spark on `
-  --ref 'C:\tela_work\job\refs\char_face_1024.png:0.92mp' `
-  --ref 'C:\tela_work\job\refs\outfit_full.png:0.45mp' `
-  --ref 'C:\tela_work\job\phase2\guide_73f.mp4:0.40mp' `
-  --quant dit=nvfp4a8 --quant attn=fp8 `
-  --vram-budget 14500mb --ram-budget 16gb --spill-dir 'C:\tela_spill' --preload-codecs off `
-  --size 1312x736 --audio forced --seed 42 `
-  --window-frames 0 `
-  --prompt '@C:\tela_work\job\phase2\prompt_73f.txt' `
-  -o 'C:\tela_work\job\phase2\sample_73f.mp4'
-```
-
----
-
-## 2. Phase 3 多窗口（107f / 22ov）无损潜空间接力配方（v2.2 零闪烁主战）
-
-### 2A. 连续镜头第 1 段（出无损 `.safetensors`，不解码）
-```powershell
-& 'C:\project\tela-windows-x86_64-0.5.20--50系cu134\bin\tela.exe' render `
-  --models 'C:\project\ComfyUI-aki-v3.2\ComfyUI\models' `
-  --checkpoint minimax-h3-ref2va-nvfp4.safetensors `
-  --lora pika_h3_flex_ref2va_v1_bf16.safetensors:1.0:branch `
-  --knots 1.0,0.972973,0.923077,0.8,0.571429,0.333333,0.0 `
-  --spark on `
-  --ref 'C:\tela_work\job\refs\char_face_1024.png:0.92mp' `
-  --ref 'C:\tela_work\job\refs\outfit_full.png:0.45mp' `
-  --ref 'C:\tela_work\job\guides\s01.mp4:0.45mp' `
-  --quant dit=nvfp4a8 --quant attn=fp8 `
-  --vram-budget 14500mb --ram-budget 18gb --spill-dir 'C:\tela_spill' --preload-codecs off `
-  --size 1312x736 --audio forced --seed 42 `
-  --window-frames 107 --window-overlap 22 --window-blend warmup:4:5 `
-  --decode=off `
-  --prompt '@C:\tela_work\job\prompts\s01.txt' `
-  -o 'C:\tela_work\job\latents\s01.safetensors'
-```
-
-### 2B. 同镜头后续接力段（`5` 帧重叠引导片 + `--extend:5:no-audio --prefix-noise-aug 0.08`）
-露下体/防红染段把服装图改为 `outfit_full.png:0.65mp:prompt`；引导片起点比上一段终点提前 **5 帧**：
-```powershell
-& 'C:\project\tela-windows-x86_64-0.5.20--50系cu134\bin\tela.exe' render `
-  --models 'C:\project\ComfyUI-aki-v3.2\ComfyUI\models' `
-  --checkpoint minimax-h3-ref2va-nvfp4.safetensors `
-  --lora pika_h3_flex_ref2va_v1_bf16.safetensors:1.0:branch `
-  --knots 1.0,0.972973,0.923077,0.8,0.571429,0.333333,0.0 `
-  --spark on `
-  --ref 'C:\tela_work\job\refs\char_face_1024.png:0.92mp' `
-  --ref 'C:\tela_work\job\refs\outfit_full.png:0.65mp:prompt' `
-  --ref 'C:\tela_work\job\guides\s02.mp4:0.45mp' `
-  --quant dit=nvfp4a8 --quant attn=fp8 `
-  --vram-budget 14500mb --ram-budget 18gb --spill-dir 'C:\tela_spill' --preload-codecs off `
-  --size 1312x736 --audio forced --seed 42 `
-  --window-frames 107 --window-overlap 22 --window-blend warmup:4:5 `
-  --extend 'C:\tela_work\job\latents\s01.safetensors:5:no-audio' --prefix-noise-aug 0.08 `
-  --decode=off `
-  --prompt '@C:\tela_work\job\prompts\s02.txt' `
-  -o 'C:\tela_work\job\latents\s02.safetensors'
-```
-
-### 2E. `tela decode` 无损潜空间单次统一解码（零像素叠化闪烁）
-```powershell
-& 'C:\project\tela-windows-x86_64-0.5.20--50系cu134\bin\tela.exe' decode `
-  'C:\tela_work\job\latents\s01.safetensors' `
-  'C:\tela_work\job\latents\s02.safetensors:overlap=5' `
-  'C:\tela_work\job\latents\s03.safetensors:overlap=5' `
-  -o 'C:\tela_work\job\renders\shot_01_03.mp4' `
-  --models 'C:\project\ComfyUI-aki-v3.2\ComfyUI\models' `
-  --quant vae-video-dec=int8 `
-  --vram-budget 14500mb --ram-budget 20gb --spill-dir 'C:\tela_spill' `
-  --crf 16 --pix-fmt yuv420p
-```
-
-### 2C. 全程 0 人脸纯下身段（防 DiT 往腿间塞人脸）
-将上文主脸图与服装图同时改为 `:prompt`：
-```powershell
-  --ref 'C:\tela_work\job\refs\char_face_1024.png:0.92mp:prompt' `
-  --ref 'C:\tela_work\job\refs\outfit_full.png:0.65mp:prompt' `
-  --ref 'C:\tela_work\job\guides\s04b.mp4:0.40mp' `
-```
-
-### 2D. 顽固近景无脸漂移段逃生舱（拆 `107f` 单窗 + 高清引导 `:0.75mp`）
-```powershell
-& 'C:\project\tela-windows-x86_64-0.5.20--50系cu134\bin\tela.exe' render `
-  --models 'C:\project\ComfyUI-aki-v3.2\ComfyUI\models' `
-  --checkpoint minimax-h3-ref2va-nvfp4.safetensors `
-  --lora pika_h3_flex_ref2va_v1_bf16.safetensors:1.0:branch `
-  --knots 1.0,0.972973,0.923077,0.8,0.571429,0.333333,0.0 `
-  --spark on `
-  --ref 'C:\tela_work\job\refs\char_face_1024.png:0.92mp:prompt' `
-  --ref 'C:\tela_work\job\refs\outfit_full.png:0.45mp' `
-  --ref 'C:\tela_work\job\guides\s05a_partA_107f.mp4:0.75mp' `
-  --quant dit=nvfp4a8 --quant attn=fp8 `
-  --vram-budget 14500mb --ram-budget 16gb --spill-dir 'C:\tela_spill' --preload-codecs off `
-  --size 1312x736 --audio forced --seed 42 `
-  --window-frames 0 `
-  --prompt '@C:\tela_work\job\prompts\s05a_partA.txt' `
-  -o 'C:\tela_work\job\renders\s05a_partA.mp4'
-```
-
----
-
-## 3. Phase 4 串行 GPU 三合一体检命令
+使用同一个 PowerShell 会话。`$root` 指向本次任务的新目录。先放好 `guides` 和 `assets`，再执行各阶段。源视频输入要求见 [生产 SOP](production-sop-5070ti.md)。
 
 ```powershell
 $py = 'C:\project\minimax-h3-tela-swap\.venv\Scripts\python.exe'
 $sc = '%USERPROFILE%\.gemini\config\skills\minimax-h3-tela-swap\scripts'
-
-& $py "$sc\audit_clip_gpu.py" --video render.mp4 --target-ref char_orig.png --source-video guide.mp4 --out-json af.json
-& $py "$sc\audit_motion_framing.py" --guide guide.mp4 --render render.mp4 --out-json motion.json
-& $py "$sc\audit_mar_gpu.py" --guide guide.mp4 --render render.mp4 --out-json mar.json
+$tela = 'C:\project\tela-windows-x86_64-0.5.20--50系cu134\bin\tela.exe'
+$ffmpeg = 'C:\project\tela-windows-x86_64-0.5.20--50系cu134\bin\ffmpeg.exe'
+$ffprobe = 'C:\project\tela-windows-x86_64-0.5.20--50系cu134\bin\ffprobe.exe'
+$models = 'C:\project\ComfyUI-aki-v3.2\ComfyUI\models'
+$spill = 'C:\tela_spill'
+$dsh = '%USERPROFILE%\.gemini\config\skills\dsh-operations\scripts\dsh-supervisor.mjs'
+$root = 'C:\h3_jobs\example'
+$manifest = "$root\preflight\preflight_manifest.json"
+$env:PYTHONUTF8 = '1'
 ```
 
----
-
-## 4. Phase 4 局部 `--facefix` 精修（小窗低内存预算防 headroom 报错）
+## 1. 预检
 
 ```powershell
-& 'C:\project\tela-windows-x86_64-0.5.20--50系cu134\bin\tela.exe' render `
-  --models 'C:\project\ComfyUI-aki-v3.2\ComfyUI\models' `
-  --checkpoint minimax-h3-ref2va-nvfp4.safetensors `
-  --lora pika_h3_flex_ref2va_v1_bf16.safetensors:1.0:branch `
-  --knots 1.0,0.972973,0.923077,0.8,0.571429,0.333333,0.0 `
-  --spark on `
-  --canvas 'C:\tela_work\job\audit\c00\canvas.mp4' --frames 73 `
-  --mask 'C:\tela_work\job\audit\c00\mask.mp4:grow=0' --facefix --denoise 0.65 `
-  --ref 'C:\tela_work\job\refs\char_face_1024.png:0.92mp' `
-  --audio 'C:\tela_work\job\audit\c00\orig_audio.mp4' `
-  --quant dit=nvfp4a8 --quant attn=fp8 `
-  --vram-budget 10gb --ram-budget 8gb --spill-dir 'C:\tela_spill' --preload-codecs off `
-  --size 1312x736 --seed 42 --window-frames 0 `
-  --prompt '@C:\tela_work\job\phase2\facefix_prompt.txt' `
-  -o 'C:\tela_work\job\audit\c00\fix_d65.mp4'
+& $py "$sc\preflight_router.py" "$root\guides" --target-ref "$root\assets\char_orig.png" --out-dir "$root\preflight" --build-sheets
+if ($LASTEXITCODE) { throw 'Preflight failed' }
 ```
 
----
+可改传多个 MP4 或 `--job "$root\job.json"`。JSON 相对路径基于该文件目录。`cid` 可省略，默认取文件名并去掉 `_full_数字f`。同目录内有完整片时优先完整片，避免同时扫入旧切片。
 
-## 5. 其他高频辅助命令
+```json
+{"clips":[{"cid":"A01","path":"guides/A01.mp4","same_ethnicity_risk":false},{"cid":"A02","path":"guides/A02.mp4","skip":true}]}
+```
 
-- **硬件与权重诊断**：`tela doctor --json`
-- **不渲染仅验窗与 token 预算**：在 `tela render ...` 末尾加 `--dry-run`
-- **单人 RefMod 双倍拉力烘焙**：`tela refmod --ref face_front.png:0.92mp --name "Hero" --concept character -o hero_face`（渲染传 `--refmod hero_face:1.0:2`，双人勿用）
-- **单窗步间回退排错**：`--window-frames 0 --stop-after-step 2 --stop-preview step2.mp4 -o step2.safetensors`
-- **无损 Latent `--extend` 续接**：保留原声必须加 `:no-audio` 且重叠 `5+17k`（如 `:22:no-audio`），最后 `tela decode seg1.safetensors seg2.safetensors:overlap=22 -o out.mp4`
+默认 `--segment-frames 277 --overlap 5 --step 8`。`--step` 仅控制面部采样，切镜逐帧计算。其他参数见 `preflight_router.py --help`。
+
+## 2. 编译
+
+按 [JSON 契约](prompt-templates.md) 将 DSH 的结果保存为 `scene_spec.json`。示例检查命令仅适用于示例中的单窗 A01。
+
+```powershell
+& $py "$sc\compile_prompts.py" --spec "$root\scene_spec.json" --manifest $manifest --out-dir "$root\prompts"
+if ($LASTEXITCODE) { throw 'Prompt compilation failed' }
+# 单独诊断示例
+& $py "$sc\validate_h3_prompts.py" --prompt "$root\prompts\A01_s1.txt" --windows 1 --wide-shot --no-skirt-words --require-kw 'canvas belt' --require-kw 'folded blue cuffs'
+```
+
+## 3. 先看计划，再运行探针和正式链
+
+```powershell
+$pipeline = @('--manifest', $manifest, '--prompts-dir', "$root\prompts", '--face-ref', "$root\assets\char_face_1024.png", '--outfit-ref', "$root\assets\outfit_full.png", '--out-dir', "$root\run", '--probe-mode', 'step2')
+& $py "$sc\run_pipeline.py" @pipeline --mode all --dry-run
+if ($LASTEXITCODE) { throw 'Invalid plan' }
+& $py "$sc\run_pipeline.py" @pipeline --mode probe
+if ($LASTEXITCODE) { throw 'Inspect pipeline_report.json before continuing' }
+& $py "$sc\run_pipeline.py" @pipeline --mode render
+```
+
+- `--dry-run` 属于 Python 编排器，只输出命令，不启动子进程或写入通过记录。若省略 `--prompts-dir` 且默认目录无提示文件，可先查看占位计划。指定目录则严格校验。干跑的渲染计划假设探针通过，按需触发的分支取决于实测指标。
+- `--mode all` 先完成所有探针，再继续已通过的类别。`--probe-mode full73` 用完整六步单窗取代第二步预览。需要每片单测时将 `--probe-all-clips` 加入公共参数。需在单人身份泄漏时烘焙角色，再加入 `--use-refmod`。`--max-fixes 0` 关闭局部修复。
+- 若任务中断，用相同参数重新运行。变更参考图、清单、提示词、脚本或探针设置后重新执行探针。详细状态、审计 JSON 和各步骤日志保存在运行目录。
+
+## 4. 本机 Tela 接口核对
+
+```powershell
+& $tela --help
+& $tela render --help
+& $tela decode --help
+& $tela refmod --help
+```
+
+本机目录名中的版本与二进制版本不同。实测返回 `sfumato tela 0.6.2 (abi v5)`。帮助确认 `--window-frames 0`，`--stop-after-step 2` 需配合 `-o 路径.safetensors`，`--stop-preview 路径.mp4` 另存预览。`refmod --ref 图:0.92mp --concept character -o 模块路径` 负责烘焙，`render --refmod 模块路径` 负责使用。`decode` 支持后续潜文件的 `:overlap=5` 和 `--crf 0`。
+
+`render` 的简略用法没有完整列出 `--checkpoint` 和 `--decode=off`。本机解析器接受这两个参数，历史成功的潜文件任务也用过它们。升级 Tela 后重新核对。以 [编排器](../scripts/run_pipeline.py) 实际打印的命令为准，不另存手写渲染配方。
