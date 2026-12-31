@@ -1,10 +1,10 @@
 ---
 name: minimax-h3-tela-swap
-description: 使用 sfumato-ai/tela (v0.6.2+) 运行 MiniMax-H3 (Ref2VA / Viggle Remake) 进行高保真长视频换脸与角色/服装替换的全流程实战指南（RTX 5070 Ti 16GB 定稿 v2.3）。涵盖无损潜空间 --extend:5 + tela decode 一镜到底零闪烁接力（单链≤4段零黑斑）、同人种活表情不木头人配方（guide:0.30mp + 逐窗实写闭眼/皱眉/情绪）、长视频精华高光筛选模式、分段 :prompt 防串色与防无头段塞脸、GPU 三合一客观体检与精确帧切片 --facefix 局部精修。
-version: 2.3.0
+description: 使用 sfumato-ai/tela (v0.6.2+) 运行 MiniMax-H3 (Ref2VA / Viggle Remake) 进行高保真长视频换脸与角色/服装替换的全流程实战指南（RTX 5070 Ti 16GB 定稿 v2.4）。涵盖无损潜空间 --extend:5 + tela decode 一镜到底零闪烁接力（单链≤4段零黑斑）、同人种活表情不木头人配方（guide:0.30mp + 逐窗实写闭眼/皱眉/情绪）、横躺大旋转角 90° 旋正渲染再旋回（736×1312）、长视频精华高光筛选模式、分段 :prompt 防串色与防无头段塞脸、GPU 三合一客观体检与精确帧切片 --facefix 局部精修。
+version: 2.4.0
 ---
 
-# MiniMax-H3 (`sfumato-ai/tela`) 视频换脸与角色替换实战 Skill（v2.3）
+# MiniMax-H3 (`sfumato-ai/tela`) 视频换脸与角色替换实战 Skill（v2.4）
 
 本 Skill 为本机 H3 视频换脸/换装的**唯一生产主规范**（人物三视图/正脸/服装人台资产生成提示词已拆分至独立 Skill `h3-ref-asset-prompts`；DSH 调度与看图规范见 `dsh-operations`）。
 
@@ -22,6 +22,7 @@ version: 2.3.0
 |---|---|---|
 | **长视频单人/双人换脸+换装（主战 v2.2）** | `Ref2VA` + `107f/22ov` + `warmup:4:5` + `guide:0.40mp` + `--decode=off` + 同镜头 **`--extend:5:no-audio`（单链严控 ≤4 段 / 30–45s，不传 `--prefix-noise-aug`）** + `tela decode` | 30–45s 精品连续段内一镜到底零闪烁、零高频噪点黑斑；超长片拆多段 30–45s 高光短链，段间用 0.4s 黑场过渡 |
 | **超长视频精华片段模式（Highlight Mode）** | GPU 客观扫脸/清晰度/正脸视角/切镜出 Top-K 候选 → 人工挑 2–4 段高光 → v2.2 无损接力出片 | 把算力集中砸在正脸清晰、互动节奏最佳的 15–45s 黄金片段，1/4 耗时拿 95% 成片观感 |
+| **横躺大旋转角镜头（人脸倾角 > 55°–90°）** | **v2.4 视频旋正换脸法**：FFmpeg `transpose=1/2` 把引导片旋正至 `736×1312` 竖屏 → 正立 `<Picture 1>` + `--size 736x1312` 正常换脸 → 出片后逆向 `transpose` 旋回 `1312×736` | 实测证伪“仅旋参考图”（`af=0.013` 无效），证实瓶颈在 DiT 正立视频人脸先验；视频旋正后同段像度暴涨 **7.4×**（`0.048→0.371` 闭眼分）且总像素与 32 对齐零损 |
 | **短片单人纯换人（≤20s）** | `Viggle Remake` (`--preset viggle-remake`) | 参考图紧贴输出帧，减少原视频串脸 |
 | **主体已换好，局部几秒像度 < 0.38** | `--canvas` + `--mask ...:grow=0` + `--facefix` (`--denoise 0.65`) | 仅重绘裁切脸框，精确 `trim=start_frame:end_frame` + 6 帧余弦羽化回填 |
 | **顽固近景无脸段动作漂移（逃生舱）** | 拆 `107f` 单窗（去 `warmup` 漂移累积）+ `guide:0.75mp` + `outfit:0.45mp` + `face:prompt` | 勿用无遮罩 `--canvas`（流匹配 6 步会锁死原衣不换装）；高分辨率引导单窗 Ref2VA 兼顾动作锁死与换装 |

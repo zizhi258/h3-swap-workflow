@@ -1,6 +1,6 @@
 # h3-swap-workflow
 
-[![Version](https://img.shields.io/badge/SOP-v2.3.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/SOP-v2.4.0-blue.svg)](CHANGELOG.md)
 [![Engine](https://img.shields.io/badge/tela-v0.6.2%2B-green.svg)](https://github.com/sfumato-ai/tela)
 [![GPU](https://img.shields.io/badge/RTX%205070%20Ti-16GB%20Blackwell-76b900.svg)](#硬件与环境要求)
 [![License](https://img.shields.io/badge/license-MIT-lightgrey.svg)](LICENSE)
@@ -31,6 +31,7 @@ flowchart LR
 | **同人种换脸“瞪眼木头人” vs “写闭眼就串原脸”** | **v2.3 活表情配方**：删 `large dark brown eyes` 与死板 `relaxed lip corners`、逐窗照高清图实写闭眼/皱眉/仰头/微笑神态 + 同人种引导精准降至 **`guide:0.30mp`** + `char_face:0.92mp` | 闭眼高潮地狱测试段 `s_source` 从 `0.689` 暴降至 **`0.141`**（零串脸），同时 1:1 还原闭眼皱眉仰头情绪 |
 | **跨骨相大嘴伪人感 / 宽景滚雪球放大** | 禁用夸张大嘴/吐舌词；宽景段过 `validate_h3_prompts.py --wide-shot` 强拦截 `push-in / zoom in` 与近景微解剖词 | 景别误差 `zoom_err_max` 从 `0.57` 压低至 **`0.02–0.12`**，口型自然克制 |
 | **露胸/露下体被盖住或红染串色** | 分段挂图矩阵：隐私/裸露交互段服装改 `:0.65mp:prompt`（正文锚定核心袖饰/腰带），0 人脸段主脸亦改 `:prompt` | 彻底根治盖裆、红染与无头段凭空塞脸 |
+| **横躺大旋转角（60°–90°）直接穿透原脸** | **v2.4 视频 90° 旋正换脸法**：FFmpeg `transpose=1/2` 把横屏引导旋正成等像素 `736×1312` 竖屏 → 正常换脸 → 反向 `transpose` 旋回 `1312×736`（实测证伪仅旋参考图 `af=0.013`） | 原完全失败的横躺段 `af` 从 `0.048` 暴涨 **7.4×** 至 **`0.371` 闭眼分**，黑发白皮与换装一次到位 |
 | **2 小时超长片盲跑算力浪费** | `pipelines/scan_highlights.py`：NVDEC + GPU `buffalo_l` 2 分钟扫完全片，输出 Top-20 `640×360` 高清候选图供勾选再精做 | 1/5 算力拿 95% 成片观感，全部命中 0 切镜正脸甜点镜头 |
 
 ---

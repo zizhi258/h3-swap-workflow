@@ -192,7 +192,7 @@ def main():
     leak_mp = cfg.get("retry_leak_guide_mp", "0.26mp")
     drift_mp = cfg.get("retry_drift_guide_mp", "0.36mp")
 
-    def render_seg(gpath, ppath, lat_out, prev_lat, outfit_mode, zero_face, guide_mp, seed, log_path):
+    def render_seg(gpath, ppath, lat_out, prev_lat, outfit_mode, zero_face, guide_mp, seed, log_path, size_str="1312x736"):
         face_arg = f"{char_face}:0.92mp:prompt" if zero_face else f"{char_face}:0.92mp"
         refs = ["--ref", face_arg]
         if outfit:
@@ -210,7 +210,7 @@ def main():
                 "--quant", "dit=nvfp4a8", "--quant", "attn=fp8",
                 "--vram-budget", vram, "--ram-budget", ram,
                 "--spill-dir", spill, "--preload-codecs", "off",
-                "--size", "1312x736", "--audio", "forced", "--seed", seed,
+                "--size", size_str, "--audio", "forced", "--seed", seed,
                 "--window-frames", "107", "--window-overlap", "22", "--window-blend", "warmup:4:5",
                 "--decode=off", "--prompt", "@" + ppath, "-o", lat_out,
             ]
@@ -266,7 +266,17 @@ def main():
             final_clips.append((idx_clip, cid, zh_title, fin_mp4))
             continue
 
-        print(f"\n[{ts()}] ===== [{idx_clip}/{len(manifest)}] {cid} ({item['src_ts_range']} | {zh_title}) =====", flush=True)
+        rot_mode = meta.get("rotate_mode", "none")  # "none" | "cw90" | "ccw90"
+        size_str = "736x1312" if rot_mode in ("cw90", "ccw90") else "1312x736"
+        fwd_tr = "transpose=1" if rot_mode == "cw90" else ("transpose=2" if rot_mode == "ccw90" else None)
+        rev_tr = "transpose=2" if rot_mode == "cw90" else ("transpose=1" if rot_mode == "ccw90" else None)
+        work_full_gp = full_gp
+        if fwd_tr:
+            work_full_gp = str(g_dir / cid / f"{cid}_full_821f_{rot_mode}.mp4")
+            if not os.path.exists(work_full_gp):
+                subprocess.run([ff, "-y", "-v", "error", "-i", full_gp, "-vf", fwd_tr, "-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p", "-c:a", "copy", work_full_gp], check=True)
+
+        print(f"\n[{ts()}] ===== [{idx_clip}/{len(manifest)}] {cid} ({item['src_ts_range']} | {zh_title} | rot={rot_mode}) =====", flush=True)
         lat_paths, seg_logs = [], {}
         for k, seg in enumerate(item["segments"]):
             sn = seg["seg"]
@@ -274,12 +284,17 @@ def main():
             omode = sm.get("outfit_mode", "prompt_065mp")
             zface = sm.get("zero_face", seg.get("zero_face", False))
             gpath = str(g_dir / cid / f"{cid}_{sn}.mp4")
+            if fwd_tr:
+                rgpath = str(g_dir / cid / f"{cid}_{sn}_{rot_mode}.mp4")
+                if not os.path.exists(rgpath):
+                    subprocess.run([ff, "-y", "-v", "error", "-i", gpath, "-vf", fwd_tr, "-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p", "-c:a", "copy", rgpath], check=True)
+                gpath = rgpath
             ppath = str(p_dir / f"{cid}_{sn}.txt")
             lat_path = str(l_dir / f"{cid}_{sn}.safetensors")
             prev_lat = lat_paths[-1] if (k > 0 and seg.get("join_prev", "extend5") == "extend5") else None
 
             if not (os.path.exists(lat_path) and os.path.getsize(lat_path) > 100000):
-                ok, dt = render_seg(gpath, ppath, lat_path, prev_lat, omode, zface, def_mp, "42", str(l_dir / f"{cid}_{sn}.log"))
+                ok, dt = render_seg(gpath, ppath, lat_path, prev_lat, omode, zface, def_mp, "42", str(l_dir / f"{cid}_{sn}.log"), size_str=size_str)
                 if not ok:
                     raise RuntimeError(f"Failed rendering {cid}/{sn}")
             else:
@@ -293,11 +308,11 @@ def main():
             delta_v = (m["af"] - m["s_src"]) if (m["af"] is not None and m["s_src"] is not None) else 0.1
             bad_leak = (not zface) and (m["vf"] >= 30) and (((m["af"] is not None) and m["af"] < 0.34) or (delta_v < -0.05))
             geom_drift = (m.get("d_head", 0.0) > 0.14) or (m.get("r_face", 0.0) > 0.32)
-            bad_drift = (m["zoom"] is not None and m["zoom"] > 0.38) or (geom_drift and m["flow"] is not None and m["flow"] < 0.18)
+            bad_drift = (m["zoom"] is not None and m["zoom"] > 0.38) or (geom_drift and m["flow"] is not None and m["flow"] < 0.18) or (m["flow"] is not None and m["flow"] < 0.15)
             if bad_leak or bad_drift:
                 rmp = leak_mp if bad_leak else drift_mp
                 lat_r = str(l_dir / f"{cid}_{sn}_retry.safetensors")
-                ok2, dt2 = render_seg(gpath, ppath, lat_r, prev_lat, omode, zface, rmp, "1234", str(l_dir / f"{cid}_{sn}_retry.log"))
+                ok2, dt2 = render_seg(gpath, ppath, lat_r, prev_lat, omode, zface, rmp, "1234", str(l_dir / f"{cid}_{sn}_retry.log"), size_str=size_str)
                 if ok2:
                     m2 = quick_check(gpath, lat_r, str(c_dir / f"{cid}_{sn}_retry.mp4"), str(c_dir / f"{cid}_{sn}_retry_mo.json"), str(c_dir / f"{cid}_{sn}_retry_af.json"))
                     better = (((m2["af"] or 0) - (m2["s_src"] or 0)) > ((m["af"] or 0) - (m["s_src"] or 0))) if bad_leak else (((m2["flow"] or 0) - 0.8 * (m2["zoom"] or 0) + 0.6 * (m2["af"] or 0.5)) > ((m["flow"] or 0) - 0.8 * (m["zoom"] or 0) + 0.6 * (m["af"] or 0.5)))
@@ -374,9 +389,14 @@ def main():
                 patches.append({"start": st, "end": en, "fix_mp4": f_mp4})
 
         if patches:
-            splice_cosine(ff, p1_mp4, full_gp, patches, fin_mp4, feather=6)
+            splice_cosine(ff, p1_mp4, work_full_gp, patches, fin_mp4, feather=6)
         else:
             shutil.copy2(p1_mp4, fin_mp4)
+        if rev_tr:
+            fin_rot_tmp = fin_mp4 + ".upright.mp4"
+            shutil.move(fin_mp4, fin_rot_tmp)
+            subprocess.run([ff, "-y", "-v", "error", "-i", fin_rot_tmp, "-vf", rev_tr, "-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", fin_mp4], check=True)
+            os.remove(fin_rot_tmp)
 
         faf_j, fmo_j, fmar_j = str(a_dir / f"{cid}_final_af.json"), str(a_dir / f"{cid}_final_mo.json"), str(a_dir / f"{cid}_final_mar.json")
         subprocess.run([py, os.path.join(sc, "audit_clip_gpu.py"), "--video", fin_mp4, "--target-ref", char_orig, "--source-video", full_gp, "--out-json", faf_j], check=True, stdout=subprocess.DEVNULL)

@@ -135,6 +135,8 @@ tela.exe render `
 
 | 现象 | 根因 | 一键解法 |
 |---|---|---|
+| `guide:0.30mp` 同人种活表情段在大幅运镜或同房间切镜处“重画房间/动作和原片完全不像”（`flow < 0.20`） | `0.30mp` 空间 token 较少，遇到大幅运镜或颜色相近但机位已切换的同房间硬切（直方图阈值漏检）时，DiT 易沿 `--extend` 惯性自造新房间与姿态 | ① 切镜检测须结合像素帧差而非仅颜色直方图，同房间切镜处必须断开 `--extend`；② 快检若出现 `flow < 0.25` 立即将 `guide` 升回 `0.38–0.42mp` 锚回原片运镜与背景，绝不放行 `flow < 0.20` 的自造画面 |
+| 横躺/仰卧镜头人脸倾角达 60°–90°，模型放弃换脸直接穿透原演员脸（`af < 0.20, flow > 0.85`） | MiniMax-H3 视频 DiT 内部仅对正立人脸有强注意力先验，大角度旋转后找不到匹配块；且**仅旋转参考图完全无效**（实测 `af=0.013`） | **v2.4 视频 90° 旋正换脸法**：切片前用 FFmpeg `transpose=1`（顺时针 90°）或 `transpose=2`（逆时针 90°）将 `1312×736` 旋成等像素 `736×1312` 竖屏使人脸正立，配合竖屏方位提示词与 `--size 736x1312` 渲染，解码后再反向 `transpose` 旋回 `1312×736`（实测 `C10` 从 `0.048` 跃升至 `0.371` 闭眼分，黑发白皮与换装一次到位） |
 | 宽景成片像度很高但表情僵硬像“瞪眼木头人”，原片闭眼/皱眉高潮完全没还原 | `subject_definitions` 写了 `large dark brown eyes` + 全片套了 `relaxed lip corners` 淡定模板、漏写闭眼/皱眉/仰头情绪；若只补活表情词而在同人种 `guide:0.40mp` 下又会抄原演员脸 | **v2.3 活表情黄金配方**：① 删 `large dark brown eyes` 与 `relaxed lip corners`，按高清图逐窗实写 `eyelids squeezed tightly shut / brows knitted / head tilted back / warm smile` 等真实神态；② **同人种活表情段将引导改为 `guide:0.30mp` + `char_face:0.92mp`**（实测闭眼高潮段 `af=0.481, src=0.141`，兼得纯正目标脸与 100% 活表情） |
 | 长片每隔 8–12 秒“重影闪一下 / 明暗跳变” | 多段独立扩散轨迹在像素空间做 6 帧 Alpha 叠化，段尾漂移与下段起点强行叠加 | 升级 `tela >= 0.6.2`，同镜头改用 `--decode=off` + **`--extend prev.safetensors:5:no-audio`** + **`tela decode :overlap=5`**（实测接缝跳变从 `+53` 直降至 `-1.2`） |
 | 连续 `--extend` 超过 5–6 段后，腿部布满灰黑斑点（尸斑感）、暗背景出现椒盐雪花 | 6 步蒸馏 LoRA 叠加 `--prefix-noise-aug` 在长链中逐跳放大高频残差，叠加提示词 `pores` 词放大皮肤颗粒 | ① 6 步 LoRA `--extend:5` **单链严控 `≤ 4 段`（30–45s）**；② **去掉 `--prefix-noise-aug`**；③ 提示词删 `pores` 改 `natural matte smooth human skin`；超长片拆多条高光短链用 0.4s 黑场过渡 |
